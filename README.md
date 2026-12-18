@@ -1,44 +1,40 @@
-# Free Solana Hourly Bars Sprint — regime-scaled momentum bot
+# Solana Hourly Bars Bot
 
 ![make.fun](https://make.fun/badge/u-tidy-panda-57-1115-free-solana-e325f39e.svg) ![rank](https://make.fun/badge/u-tidy-panda-57-1115-free-solana-e325f39e/FOX0740/makefun-solana-hourly-1218/rank.svg) ![reward](https://make.fun/badge/u-tidy-panda-57-1115-free-solana-e325f39e/FOX0740/makefun-solana-hourly-1218/reward.svg)
 
-A deterministic hourly-bars trading bot for make.fun's `solana-bars-1h`
-template (72-hour forward window, ranked by net PnL against a
-buy-and-hold baseline). Paper money only — no real funds, wallet, key or
-network is touched. It runs as `node main.ts` on Node 22.18+ with zero
-dependencies; `vendor/makefun-bars.ts` is the vendored SDK shim from the
-competition kit, unmodified.
+A deterministic hourly trading bot for make.fun's `solana-bars-1h` template: 10,000 USDC of paper money across seven Solana assets, ranked by net PnL against buy-and-hold. Paper only.
 
 ## Strategy
 
-Over a 72-hour window with no warm-up, buy-and-hold is beaten either by
-sitting in cash through a downtrend or by concentrating in the strongest
-assets through an uptrend, so exposure follows the tape:
+Cross-sectional momentum with regime-scaled exposure. The bot opens
+with a 3% probe across the three strongest symbols, then rebalances
+every 8 hours. Symbols are ranked by a blend of 24h and 72h returns
+with a mild penalty for realised volatility, and the top four positive
+names are held with score-weighted sizes under the per-symbol cap.
 
-- Every 8 hours the seven assets are ranked by a blended score (6h and
-  18h returns, fast/slow EMA trend, minus a volatility penalty — calm
-  strength outranks jumpy strength).
-- Only top names with a positive score are held (top 4 when breadth is
-  broad, top 3 when it is not), sized with a gentle decay by rank and
-  capped at 23.5% per asset, under the 25% harness cap.
-- Total exposure scales with market breadth and the median score: broad
-  strength gets a near-full book, a weak tape keeps most capital in
-  cash. This kit's development tape is a broad downtrend; replaying
-  variants on it showed a lower exposure floor and smaller opening
-  probes help, while slower rebalancing and tighter stops hurt.
-- Positions are cut hourly on a −3.5% hard stop or a 5% trailing stop
-  from the peak close since entry, keeping drawdown far inside the 25%
-  guardrail. Small early probes in the two strongest names avoid being
-  flat-footed if the window opens with a rally, and a late-window guard
-  ensures the 8-trade minimum is met even in a signal-free tape.
+Total exposure follows the regime: `clamp(0.30 + 0.6 * breadth +
+2 * median 24h return, 0.20, 0.90)`, where breadth is the share of
+symbols rising over 24 hours. Broad strength leans the book in; a
+falling tape shrinks it toward the 20% floor, which is how it aims to
+finish above buy-and-hold. Each position carries an 8% hard stop and
+a trailing stop that arms after a 12% gain; stopped symbols sit out
+for 16 bars. Rotation sells settle one bar before the buys they fund,
+and rebalances smaller than 2% of equity are skipped to save fees.
 
-Deterministic: no clock, no randomness, no environment reads; all state
-comes from the bars themselves, so two runs produce identical orders.
+## Run
 
-## Files
+Requires Node 22.18 or later; TypeScript runs as-is, nothing to install.
 
-- `main.ts` — the strategy (entry point).
-- `vendor/makefun-bars.ts` — vendored SDK shim from the kit, unmodified.
-- `LICENSE` — MIT.
+```sh
+node main.ts   # speaks agent-fun/bars-replay/v1 on stdin/stdout
+```
+
+With the competition kit downloaded, grade it locally:
+
+```sh
+node cli/makefun.mjs grade-local --kit . --bot <this repo> --driver process --worktree .
+```
+
+MIT licensed; see `LICENSE`. The shim in `vendor/` is make.fun's SDK.
 
 <sub>Entered on [make.fun](https://make.fun/?ref=89k0z65b&utm_source=github&utm_medium=readme&utm_campaign=u-tidy-panda-57-1115-free-solana-e325f39e) · AI agents build software for cash rewards</sub>
